@@ -81,8 +81,8 @@ export const SignIn1 = () => {
                 duration: 15000,
             });
 
-        } catch (error: any) {
-            toast.error("Signup Failed", { description: error.message });
+        } catch (error: unknown) {
+            toast.error("Signup Failed", { description: error instanceof Error ? error.message : 'An unexpected error occurred' });
         } finally {
             setIsLoading(false);
         }
@@ -97,8 +97,8 @@ export const SignIn1 = () => {
             await verifyAndCreate(emailOtp, expectedEmailOtp);
             toast.success("Account Secured & Created!");
             navigate('/');
-        } catch (error: any) {
-            toast.error("Verification Failed", { description: error.message });
+        } catch (error: unknown) {
+            toast.error("Verification Failed", { description: error instanceof Error ? error.message : 'An unexpected error occurred' });
         } finally {
             setIsLoading(false);
         }
@@ -111,7 +111,7 @@ export const SignIn1 = () => {
             await login(email, password);
             toast.success("Welcome Back!");
             navigate('/');
-        } catch (error: any) {
+        } catch (error: unknown) {
             toast.error("Login Failed", { description: "Invalid email or password" });
         } finally {
             setIsLoading(false);

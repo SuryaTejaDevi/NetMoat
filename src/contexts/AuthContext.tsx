@@ -139,9 +139,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             await updateDoc(profileRef, { email: newEmail });
 
             // 3. Update local user state if necessary (Firebase should handle via onAuthStateChanged)
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Email Update Error:", error);
-            if (error.code === 'auth/requires-recent-login') {
+            if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'auth/requires-recent-login') {
                 throw new Error("This operation is sensitive and requires recent authentication. Please log in again.");
             }
             throw error;
