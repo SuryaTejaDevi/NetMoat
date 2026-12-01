@@ -8,6 +8,7 @@ import { Sun, Moon, Shield, Timer, Bell, Settings as SettingsIcon } from 'lucide
 import { useTheme } from '@/components/ThemeProvider';
 import { useWiFiScan } from '@/contexts/WiFiScanContext';
 import { useAuth } from '@/contexts/AuthContext';
+import type { UserSettings } from '@/services/firebase-db';
 import {
     InputOTP,
     InputOTPGroup,
@@ -32,7 +33,7 @@ export default function Settings() {
     const { user, updateEmailWithVerification } = useAuth();
     const { theme, setTheme } = useTheme();
     const [activeTab, setActiveTab] = useState<SettingsTab>('General');
-    const [localSettings, setLocalSettings] = useState(settings);
+    const [localSettings, setLocalSettings] = useState<UserSettings>(settings);
     const [hasChanges, setHasChanges] = useState(false);
 
     // Email Change State
@@ -48,8 +49,8 @@ export default function Settings() {
         setLocalSettings(settings);
     }, [settings]);
 
-    const updateSetting = (key: string, value: any) => {
-        setLocalSettings((prev: any) => ({ ...prev, [key]: value }));
+    const updateSetting = <K extends keyof UserSettings,>(key: K, value: UserSettings[K]) => {
+        setLocalSettings((prev) => ({ ...prev, [key]: value }));
         setHasChanges(true);
     };
 
@@ -90,8 +91,8 @@ export default function Settings() {
             setIsVerifying(false);
             setNewEmail('');
             setEmailOtp('');
-        } catch (error: any) {
-            toast.error("Verification Failed", { description: error.message });
+        } catch (error: unknown) {
+            toast.error("Verification Failed", { description: error instanceof Error ? error.message : 'An unexpected error occurred' });
         } finally {
             setIsEmailLoading(false);
         }

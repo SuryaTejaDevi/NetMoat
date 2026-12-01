@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
-import { createSession, saveScanResults, subscribeToSessionNetworks, getLastActiveSession, logSecurityEvent, saveUserSettings, getUserSettings, getBlacklist, addToBlacklistSimple } from '@/services/firebase-db';
+import { createSession, saveScanResults, subscribeToSessionNetworks, getLastActiveSession, logSecurityEvent, saveUserSettings, getUserSettings, getBlacklist, addToBlacklistSimple, type UserSettings } from '@/services/firebase-db';
 import { Network } from '@/data/mockData';
 import { toast } from 'sonner';
 import { calculateHybridIntelligence } from '@/engine/hybridScorer';
@@ -21,8 +21,8 @@ interface WiFiScanContextType {
     markAllThreatsAsViewed: () => void;
     connectedNetwork: { ssid: string; bssid: string; signal: number } | null;
     disconnectNetwork: () => Promise<void>;
-    settings: any;
-    updateUserSettings: (newSettings: any) => Promise<void>;
+    settings: UserSettings;
+    updateUserSettings: (newSettings: UserSettings) => Promise<void>;
     blockNetwork: (network: Network) => Promise<void>;
     blacklist: Set<string>;
 }
@@ -49,13 +49,23 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
     const [scanError, setScanError] = useState<string | null>(null);
     const [scanType, setScanType] = useState<'LIVE_HARDWARE' | 'BASIC_ACTIVE' | 'PROFILE_DISCOVERY' | 'NONE'>('NONE');
     const [connectedNetwork, setConnectedNetwork] = useState<{ ssid: string; bssid: string; signal: number } | null>(null);
-    const [settings, setSettings] = useState<any>({
+    const connectedNetworkRef = useRef(connectedNetwork);
+    const [settings, setSettings] = useState<UserSettings>({
         scanInterval: 2,
         autoDisconnect: true,
         muteOnLogin: true,
         sensitivity: 'medium'
     });
     const [blacklist, setBlacklist] = useState<Set<string>>(new Set());
+    const autoDisconnectRef = useRef(settings.autoDisconnect);
+
+    useEffect(() => {
+        connectedNetworkRef.current = connectedNetwork;
+    }, [connectedNetwork]);
+
+    useEffect(() => {
+        autoDisconnectRef.current = settings.autoDisconnect;
+    }, [settings.autoDisconnect]);
 
     const errorShown = useRef<string | null>(null);
 
@@ -102,7 +112,7 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
         }
     }, [user]);
 
-    const updateUserSettings = async (newSettings: any) => {
+    const updateUserSettings = async (newSettings: UserSettings) => {
         setSettings(newSettings);
         if (user) {
             await saveUserSettings(user.uid, newSettings);
@@ -219,8 +229,8 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
 
                     // PATH 3: Continuous ML Inference (Industrial ONNX)
                     // We trust the Server-Side calculation over client heuristics
-                    const serverMLLabel = (net as any).ml_prediction || 'Unknown';
-                    const serverAnomaly = (net as any).ml_anomaly_score || 0;
+                    const serverMLLabel = net.ml_prediction || 'Unknown';
+                    const serverAnomaly = net.ml_anomaly_score || 0;
 
                     // HYBRID FUSION LOGIC (Rules Decide, ML Validates)
                     let finalStatus = net.status;
@@ -262,7 +272,7 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
                     };
 
                     // FR-07: Post-Connection Protection (Auto-Disconnect)
-                    if (settings.autoDisconnect && connectedNetwork && finalNet.bssid === connectedNetwork.bssid && finalStatus === 'Rogue') {
+                    if (autoDisconnectRef.current && connectedNetworkRef.current && finalNet.bssid === connectedNetworkRef.current.bssid && finalStatus === 'Rogue') {
                         console.warn("⚠️ AUTO-DISCONNECT: Connected to Rogue AP!", finalNet.ssid);
                         toast.error(`Security Incident: Auto-disconnecting from Rogue AP ${finalNet.ssid}`);
                         disconnectNetwork();
@@ -346,7 +356,7 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
     const notifiedThreats = useRef<Set<string>>(new Set());
 
     useEffect(() => {
-        if (settings.muteOnLogin && window.location.pathname === '/login') return;
+        if (!user || (settings.muteOnLogin && window.location.pathname === '/login')) return;
 
         activeThreats.forEach(threat => {
             if (!notifiedThreats.current.has(threat.bssid)) {
@@ -379,7 +389,7 @@ export const WiFiScanProvider = ({ children }: { children: React.ReactNode }) =>
                 notifiedThreats.current.add(threat.bssid);
             }
         });
-    }, [activeThreats, networks]);
+    }, [activeThreats, settings.muteOnLogin, user]);
 
     const markAllThreatsAsViewed = () => {
         if (unreadThreatCount > 0) {

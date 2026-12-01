@@ -1,5 +1,19 @@
 import { db } from '@/lib/firebase';
-import { collection, doc, setDoc, getDoc, addDoc, deleteDoc, getDocs, onSnapshot, query, orderBy, serverTimestamp, limit } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, addDoc, deleteDoc, getDocs, onSnapshot, query, orderBy, serverTimestamp, limit, type DocumentData } from 'firebase/firestore';
+import type { Network } from '@/data/mockData';
+
+export interface UserSettings {
+    scanInterval: number;
+    autoDisconnect: boolean;
+    muteOnLogin: boolean;
+    sensitivity: 'low' | 'medium' | 'high';
+}
+
+const isUserSettings = (data: DocumentData): data is UserSettings =>
+    typeof data.scanInterval === 'number' &&
+    typeof data.autoDisconnect === 'boolean' &&
+    typeof data.muteOnLogin === 'boolean' &&
+    (data.sensitivity === 'low' || data.sensitivity === 'medium' || data.sensitivity === 'high');
 
 export interface FirebaseNetwork {
     id: string;
@@ -35,7 +49,7 @@ export const getLastActiveSession = async (userId: string) => {
     return null;
 };
 
-export const saveScanResults = async (userId: string, sessionId: string, networks: any[]) => {
+export const saveScanResults = async (userId: string, sessionId: string, networks: Network[]) => {
     // Filter out networks that don't have a valid BSSID (like profile fallbacks) to save quota
     const validNetworks = networks.filter(n => n.bssid && n.bssid !== '---' && !n.isProfileFallback);
 
@@ -43,7 +57,7 @@ export const saveScanResults = async (userId: string, sessionId: string, network
 
     const batchProms = validNetworks.flatMap((network) => {
         // Sanitize docId: Remove colons and slashes (invalid document path segments)
-        const docId = network.bssid.replace(/[:\/.]/g, '_');
+        const docId = network.bssid.replace(/[:/.]/g, '_');
 
         // A. Save to Session History
         const sessionNetRef = doc(db, `users/${userId}/sessions/${sessionId}/networks/${docId}`);
@@ -128,7 +142,7 @@ export const logUserLogin = async (userId: string, email: string) => {
 };
 
 // --- SETTINGS MANAGEMENT ---
-export const saveUserSettings = async (uid: string, settings: any) => {
+export const saveUserSettings = async (uid: string, settings: UserSettings) => {
     try {
         const userRef = doc(db, 'users', uid, 'security_policy', 'settings');
         await setDoc(userRef, settings, { merge: true });
@@ -141,7 +155,8 @@ export const getUserSettings = async (uid: string) => {
     try {
         const userRef = doc(db, 'users', uid, 'security_policy', 'settings');
         const snap = await getDoc(userRef);
-        return snap.exists() ? snap.data() : null;
+        const data = snap.data();
+        return snap.exists() && isUserSettings(data) ? data : null;
     } catch (e) {
         console.error("Error loading settings:", e);
         return null;

@@ -30,7 +30,7 @@ export default function Reports() {
   const { user } = useAuth();
   const { networks: liveNetworks } = useWiFiEngine();
   const [historicalNetworks, setHistoricalNetworks] = useState<Network[]>([]);
-  const [securityEvents, setSecurityEvents] = useState<any[]>([]);
+  const [securityEvents, setSecurityEvents] = useState<{ id: string; date: Date }[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedNetwork, setSelectedNetwork] = useState<Network | null>(null);
   const [filter, setFilter] = useState<FilterStatus>('All');
@@ -167,7 +167,7 @@ export default function Reports() {
     URL.revokeObjectURL(url);
   };
 
-  const generatePDFMock = (title: string, data: any[]) => {
+  const generatePDFMock = (title: string, data: Network[]) => {
     // PDF generation would usually use a library like jsPDF. 
     // Emulating the experience by generating a styled TXT summary as requested.
     let content = `${title.toUpperCase()}\n`;
@@ -187,7 +187,7 @@ export default function Reports() {
   }
 
   // Helper to strip sensitive fields and attach owner email
-  const sanitizeNetwork = (network: any, ownerEmail: string) => {
+  const sanitizeNetwork = (network: Network, ownerEmail: string) => {
     const {
       ssid,
       bssid,
